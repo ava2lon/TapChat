@@ -1,0 +1,28 @@
+.idea/
+.gradle/
+build/
+obj/
+*.iml
+local.properties
+TMessagesProj/.cxx/
+TMessagesProj/jniLibs/
+TMessagesProj/jniRes/
+**/.DS_Store
+TMessagesProj/afat/
+TMessagesProj_App/afat/
+TMessagesProj_AppHockeyApp/afat/
+TMessagesProj_AppStandalone/afat/
+TMessagesProj_AppHuawei/afat/
+TMessagesProj/jni/ffmpeg/build_android
+
+# Secrets / sensitive build configuration - do not commit
+TMessagesProj/config/
+TMessagesProj/google-services.json
+TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+local.properties
+
+# Variant app Firebase configs (per-app, sensitive)
+TMessagesProj_App/google-services.json
+TMessagesProj_AppHockeyApp/google-services.json
+TMessagesProj_AppHuawei/google-services.json
+TMessagesProj_AppStandalone/google-services.json
