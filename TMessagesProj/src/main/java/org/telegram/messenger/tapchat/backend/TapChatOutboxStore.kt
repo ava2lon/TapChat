@@ -143,12 +143,17 @@ class TapChatOutboxStore(context: Context) :
         clientMessageId: UUID,
         remoteMessageId: UUID,
         nowMillis: Long = System.currentTimeMillis()
-    ): Boolean = updateForMessage(senderId, clientMessageId, ContentValues().apply {
-        put(COLUMN_STATE, OutboxState.SENT.value)
-        put(COLUMN_REMOTE_MESSAGE_ID, remoteMessageId.toString())
-        putNull(COLUMN_LAST_ERROR)
-        put(COLUMN_UPDATED_AT, nowMillis)
-    })
+    ): Boolean = updateForMessage(
+        senderId,
+        clientMessageId,
+        ContentValues().apply {
+            put(COLUMN_STATE, OutboxState.SENT.value)
+            put(COLUMN_REMOTE_MESSAGE_ID, remoteMessageId.toString())
+            putNull(COLUMN_LAST_ERROR)
+            put(COLUMN_UPDATED_AT, nowMillis)
+        },
+        allowedStates = arrayOf(OutboxState.PENDING, OutboxState.SENDING)
+    )
 
     @Synchronized
     fun markRetryableFailure(
@@ -157,12 +162,17 @@ class TapChatOutboxStore(context: Context) :
         error: String,
         retryAtMillis: Long,
         nowMillis: Long = System.currentTimeMillis()
-    ): Boolean = updateForMessage(senderId, clientMessageId, ContentValues().apply {
-        put(COLUMN_STATE, OutboxState.PENDING.value)
-        put(COLUMN_NEXT_ATTEMPT_AT, retryAtMillis)
-        put(COLUMN_LAST_ERROR, error.take(MAX_ERROR_LENGTH))
-        put(COLUMN_UPDATED_AT, nowMillis)
-    })
+    ): Boolean = updateForMessage(
+        senderId,
+        clientMessageId,
+        ContentValues().apply {
+            put(COLUMN_STATE, OutboxState.PENDING.value)
+            put(COLUMN_NEXT_ATTEMPT_AT, retryAtMillis)
+            put(COLUMN_LAST_ERROR, error.take(MAX_ERROR_LENGTH))
+            put(COLUMN_UPDATED_AT, nowMillis)
+        },
+        allowedStates = arrayOf(OutboxState.SENDING)
+    )
 
     @Synchronized
     fun markPermanentFailure(
@@ -170,11 +180,34 @@ class TapChatOutboxStore(context: Context) :
         clientMessageId: UUID,
         error: String,
         nowMillis: Long = System.currentTimeMillis()
-    ): Boolean = updateForMessage(senderId, clientMessageId, ContentValues().apply {
-        put(COLUMN_STATE, OutboxState.FAILED.value)
-        put(COLUMN_LAST_ERROR, error.take(MAX_ERROR_LENGTH))
-        put(COLUMN_UPDATED_AT, nowMillis)
-    })
+    ): Boolean = updateForMessage(
+        senderId,
+        clientMessageId,
+        ContentValues().apply {
+            put(COLUMN_STATE, OutboxState.FAILED.value)
+            put(COLUMN_LAST_ERROR, error.take(MAX_ERROR_LENGTH))
+            put(COLUMN_UPDATED_AT, nowMillis)
+        },
+        allowedStates = arrayOf(OutboxState.SENDING)
+    )
+
+    /** Explicit user retry for a message previously marked as permanently failed. */
+    @Synchronized
+    fun retryFailed(
+        senderId: UUID,
+        clientMessageId: UUID,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean = updateForMessage(
+        senderId,
+        clientMessageId,
+        ContentValues().apply {
+            put(COLUMN_STATE, OutboxState.PENDING.value)
+            put(COLUMN_NEXT_ATTEMPT_AT, nowMillis)
+            putNull(COLUMN_LAST_ERROR)
+            put(COLUMN_UPDATED_AT, nowMillis)
+        },
+        allowedStates = arrayOf(OutboxState.FAILED)
+    )
 
     @Synchronized
     fun listPending(senderId: UUID): List<QueuedTapChatMessage> {
@@ -259,13 +292,21 @@ class TapChatOutboxStore(context: Context) :
     private fun updateForMessage(
         senderId: UUID,
         clientMessageId: UUID,
-        values: ContentValues
+        values: ContentValues,
+        allowedStates: Array<OutboxState>
     ): Boolean {
+        require(allowedStates.isNotEmpty()) { "At least one allowed state is required." }
+        val statePlaceholders = allowedStates.joinToString(",") { "?" }
+        val selectionArgs = arrayOf(
+            senderId.toString(),
+            clientMessageId.toString(),
+            *allowedStates.map { it.value }.toTypedArray()
+        )
         return writableDatabase.update(
             TABLE_MESSAGES,
             values,
-            "$COLUMN_SENDER_ID=? AND $COLUMN_CLIENT_MESSAGE_ID=?",
-            arrayOf(senderId.toString(), clientMessageId.toString())
+            "$COLUMN_SENDER_ID=? AND $COLUMN_CLIENT_MESSAGE_ID=? AND $COLUMN_STATE IN ($statePlaceholders)",
+            selectionArgs
         ) == 1
     }
 
