@@ -1,7 +1,7 @@
 package org.telegram.messenger.tapchat.backend
 
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
-import io.github.jan.supabase.auth.user.UserInfo
 
 /**
  * Supabase Auth boundary for the TapChat account flow.
@@ -37,7 +37,5 @@ class TapChatAuthRepository(
         supabase.auth.signOut()
     }
 
-    fun currentUser(): UserInfo? = supabase.auth.currentUserOrNull()
-
-    fun currentUserId(): String? = currentUser()?.id
+    fun currentUserId(): String? = supabase.auth.currentUserOrNull()?.id
 }
