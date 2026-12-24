@@ -65,6 +65,10 @@ class TapChatMessageComposer(
             inserted = inserted
         )
     }
+
+    companion object {
+        const val MAX_TEXT_LENGTH = 100_000
+    }
 }
 
 /**
