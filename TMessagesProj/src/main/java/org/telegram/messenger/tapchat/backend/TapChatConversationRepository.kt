@@ -2,8 +2,9 @@ package org.telegram.messenger.tapchat.backend
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.query.Order
-import io.github.jan.supabase.postgrest.query.Returning
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.realtime.RealtimeChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.SerialName
@@ -81,7 +82,7 @@ class TapChatConversationRepository(
 
         return try {
             supabase.postgrest["messages"]
-                .insert(payload, returning = Returning.REPRESENTATION)
+                .insert(payload)
                 .decodeSingle<TapChatMessage>()
         } catch (insertError: Exception) {
             // A concurrent retry can win the unique-key race. Return that
