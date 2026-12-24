@@ -20,6 +20,12 @@ class TapChatOutboxStore(context: Context) :
         null,
         DATABASE_VERSION
     ) {
+    private val appContext = context.applicationContext
+
+    init {
+        // Keep a low-frequency recovery path once the outbox is first used.
+        TapChatOutboxWorkScheduler.schedulePeriodic(appContext)
+    }
 
     /**
      * Inserts a pending message. Re-enqueuing the same UUID and payload is
@@ -45,7 +51,10 @@ class TapChatOutboxStore(context: Context) :
             SQLiteDatabase.CONFLICT_IGNORE
         )
 
-        if (inserted != -1L) return true
+        if (inserted != -1L) {
+            TapChatOutboxWorkScheduler.requestImmediate(appContext)
+            return true
+        }
 
         val existing = findByClientMessageId(db, message.senderId, message.clientMessageId)
             ?: error("Outbox insert was ignored but the existing row could not be found.")
@@ -53,6 +62,8 @@ class TapChatOutboxStore(context: Context) :
         check(existing.hasSamePayload(message)) {
             "clientMessageId is already assigned to a different message."
         }
+        // Re-enqueueing an identical pending message is also a useful sync trigger.
+        TapChatOutboxWorkScheduler.requestImmediate(appContext)
         return false
     }
 
