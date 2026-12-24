@@ -37,7 +37,6 @@ class TapChatConversationRepository(
 
         val rows = supabase.postgrest["messages"].select {
             eq("conversation_id", conversationId.toString())
-            isNull("deleted_at")
             if (before != null) {
                 lt("created_at", before.toString())
             }
@@ -45,7 +44,7 @@ class TapChatConversationRepository(
             limit(pageSize)
         }.decodeList<TapChatMessage>()
 
-        return rows.asReversed()
+        return rows.filter { it.deletedAt == null }.asReversed()
     }
 
     /**
@@ -151,7 +150,7 @@ class MessageInsertSubscription internal constructor(
 ) {
     suspend fun start() {
         supabase.realtime.connect()
-        channel.join(blockUntilJoined = true)
+        channel.subscribe(blockUntilSubscribed = true)
     }
 
     suspend fun close() {
