@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   pull_request:
-    types: [ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
   push:
     branches: [main]
@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   build-apk:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Compile TapChat debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 90
