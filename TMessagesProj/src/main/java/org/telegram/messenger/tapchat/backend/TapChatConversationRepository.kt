@@ -50,7 +50,9 @@ class TapChatConversationRepository(
                 """.trimIndent()
             )
         ) {
-            eq("user_id", userId.toString())
+            filter {
+                eq("user_id", userId.toString())
+            }
             order("joined_at", Order.DESCENDING)
         }.decodeList<TapChatConversationMembership>()
     }
@@ -64,8 +66,10 @@ class TapChatConversationRepository(
         val memberships = supabase.postgrest["conversation_members"].select(
             columns = Columns.raw("conversation_id")
         ) {
-            eq("conversation_id", conversationId.toString())
-            eq("user_id", userId.toString())
+            filter {
+                eq("conversation_id", conversationId.toString())
+                eq("user_id", userId.toString())
+            }
             limit(1)
         }.decodeList<ConversationMembershipProbe>()
 
@@ -88,12 +92,14 @@ class TapChatConversationRepository(
         }
 
         val rows = supabase.postgrest["messages"].select {
-            eq("conversation_id", conversationId.toString())
-            if (before != null) {
-                lt("created_at", before.toString())
+            filter {
+                eq("conversation_id", conversationId.toString())
+                if (before != null) {
+                    lt("created_at", before.toString())
+                }
             }
             order("created_at", Order.DESCENDING)
-            limit(pageSize)
+            limit(pageSize.toLong())
         }.decodeList<TapChatMessage>()
 
         return rows.filter { it.deletedAt == null }.asReversed()
@@ -148,8 +154,10 @@ class TapChatConversationRepository(
         clientMessageId: UUID
     ): TapChatMessage? {
         val rows = supabase.postgrest["messages"].select {
-            eq("sender_id", senderId.toString())
-            eq("client_message_id", clientMessageId.toString())
+            filter {
+                eq("sender_id", senderId.toString())
+                eq("client_message_id", clientMessageId.toString())
+            }
             limit(1)
         }.decodeList<TapChatMessage>()
 
@@ -168,8 +176,10 @@ class TapChatConversationRepository(
         supabase.postgrest["conversation_members"].update(
             ReadCursorUpdate(lastReadAt = readAt.toString())
         ) {
-            eq("conversation_id", conversationId.toString())
-            eq("user_id", userId.toString())
+            filter {
+                eq("conversation_id", conversationId.toString())
+                eq("user_id", userId.toString())
+            }
         }
     }
 
@@ -178,7 +188,7 @@ class TapChatConversationRepository(
      * Call start() before collecting changes and close() when leaving the chat.
      */
     fun observeNewMessages(conversationId: UUID): MessageInsertSubscription {
-        val channel = supabase.realtime.createChannel(
+        val channel = supabase.realtime.channel(
             "tapchat:conversation:$conversationId"
         )
         val changes = channel.postgresChangeFlow<PostgresAction.Insert>(
