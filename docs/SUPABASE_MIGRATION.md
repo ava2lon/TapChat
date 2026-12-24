@@ -38,13 +38,13 @@ Use the project's publishable key (or legacy anon key). Never use a Supabase sec
 
 ## Migration stages
 
-1. **Backend bootstrap (this branch's first slice):** pin the Supabase Kotlin SDK (3.2.6, selected to stay close to the repository's existing Kotlin 2.2.x toolchain), load local-only project configuration, and provide a shared Auth/PostgREST/Realtime/Storage client. Existing screens remain unchanged in this slice.
-2. **Identity migration:** implement email/OTP or password auth, account/session restoration, sign-out, profile creation, and deep-link verification. Replace Telegram login as the app entry point only after the Supabase flow is tested.
-3. **Conversation repository:** map conversation/member/message rows to app-domain models; support direct/group conversations, pagination, idempotent sends using `client_message_id`, reply/edit/delete, and read cursors.
-4. **Realtime:** subscribe to messages filtered by conversation, conversation membership changes, and status events. Add presence/typing using Realtime Presence/Broadcast; these transient events must not be written as fake message rows.
-5. **Local-first persistence:** introduce Room as the source of the on-device cache and an outbox for retryable sends. Reconcile server acknowledgements by `client_message_id`; handle duplicate events and reconnect/backfill.
-6. **Media and push:** upload to the existing private buckets using user-scoped paths and signed URLs; register FCM tokens in `device_push_tokens`; use a trusted server/Edge Function for push fan-out.
-7. **UI/controller cutover:** preserve the existing visual components where practical, replace Telegram controllers/TL models with TapChat repositories, and remove MTProto login/messaging dependencies only when all supported flows have replacements.
+1. **Backend bootstrap (completed in this branch):** pin the Supabase Kotlin SDK (3.2.6, selected to stay close to the repository's existing Kotlin 2.2.x toolchain), load local-only project configuration, and provide a shared Auth/PostgREST/Realtime/Storage client. Existing screens remain unchanged in this slice.
+2. **Conversation/message repository (initial slice completed):** Added a typed message model, paginated history reads, retry-aware sends using the existing unique sender/client-message key, read-cursor updates, and a filtered Realtime INSERT subscription. The repository respects the current RLS rules; conversation creation/member invitation is intentionally not attempted because the current client policies do not grant those INSERT operations.\n3. **Identity migration:** implement email/OTP or password auth, account/session restoration, sign-out, profile creation, and deep-link verification. Replace Telegram login as the app entry point only after the Supabase flow is tested.
+4. **Conversation repository expansion:** map conversation/member/message rows to app-domain models; support direct/group conversations, pagination, idempotent sends using `client_message_id`, reply/edit/delete, and read cursors.
+5. **Realtime:** subscribe to messages filtered by conversation, conversation membership changes, and status events. Add presence/typing using Realtime Presence/Broadcast; these transient events must not be written as fake message rows.
+6. **Local-first persistence:** introduce Room as the source of the on-device cache and an outbox for retryable sends. Reconcile server acknowledgements by `client_message_id`; handle duplicate events and reconnect/backfill.
+7. **Media and push:** upload to the existing private buckets using user-scoped paths and signed URLs; register FCM tokens in `device_push_tokens`; use a trusted server/Edge Function for push fan-out.
+8. **UI/controller cutover:** preserve the existing visual components where practical, replace Telegram controllers/TL models with TapChat repositories, and remove MTProto login/messaging dependencies only when all supported flows have replacements.
 
 ## Important non-goals / safety constraints
 
