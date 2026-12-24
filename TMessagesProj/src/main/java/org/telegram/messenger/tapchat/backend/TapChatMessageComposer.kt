@@ -20,9 +20,10 @@ import java.util.UUID
  */
 class TapChatMessageComposer(
     private val supabase: SupabaseClient,
-    private val outbox: TapChatOutboxStore
+    private val outbox: TapChatOutboxStore,
+    private val conversations: TapChatConversationRepository = TapChatConversationRepository(supabase)
 ) {
-    fun queueText(
+    suspend fun queueText(
         conversationId: UUID,
         body: CharSequence,
         replyToId: UUID? = null,
@@ -31,6 +32,13 @@ class TapChatMessageComposer(
     ): TapChatQueueReceipt {
         val text = body.toString()
         require(text.isNotBlank()) { "Text messages cannot be empty." }
+        require(text.length <= MAX_TEXT_LENGTH) {
+            "Text messages cannot exceed $MAX_TEXT_LENGTH characters."
+        }
+
+        // Reject stale or arbitrary conversation IDs before writing locally.
+        // RLS remains the final authorization boundary at remote insertion.
+        conversations.requireConversationMembership(conversationId)
 
         val authenticatedUserId = supabase.auth.currentUserOrNull()?.id
             ?: error("A signed-in Supabase user is required before sending.")
