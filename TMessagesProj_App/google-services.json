@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "237509300780",
+    "project_id": "tapchat-caf68",
+    "storage_bucket": "tapchat-caf68.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:237509300780:android:9acb0c80420348f04eb789",
+        "android_client_info": {
+          "package_name": "com.ava2lon.tapchat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfwzqeGSOnhvG5bOGpS4xDFHZsA0Jea1I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
