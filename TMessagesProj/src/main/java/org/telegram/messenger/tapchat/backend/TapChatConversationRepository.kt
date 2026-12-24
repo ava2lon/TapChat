@@ -56,6 +56,25 @@ class TapChatConversationRepository(
     }
 
     /**
+     * Confirms the signed-in user is a member before a message is placed in the
+     * local outbox. Database RLS remains authoritative at remote insertion.
+     */
+    suspend fun requireConversationMembership(conversationId: UUID) {
+        val userId = requireAuthenticatedUserId()
+        val memberships = supabase.postgrest["conversation_members"].select(
+            columns = Columns.raw("conversation_id")
+        ) {
+            eq("conversation_id", conversationId.toString())
+            eq("user_id", userId.toString())
+            limit(1)
+        }.decodeList<ConversationMembershipProbe>()
+
+        check(memberships.isNotEmpty()) {
+            "The signed-in user is not a member of this conversation."
+        }
+    }
+
+    /**
      * Returns the newest page in chronological display order.
      * Pass the oldest row's createdAt as before to fetch an older page.
      */
@@ -232,6 +251,11 @@ private data class ReadCursorUpdate(
     @SerialName("last_read_at") val lastReadAt: String
 )
 
+
+@Serializable
+private data class ConversationMembershipProbe(
+    @SerialName("conversation_id") val conversationId: String
+)
 
 @Serializable
 data class TapChatConversationMembership(
