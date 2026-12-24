@@ -7,6 +7,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.RealtimeChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.SerialName
@@ -190,7 +191,7 @@ class TapChatConversationRepository(
     fun observeNewMessages(conversationId: UUID): MessageInsertSubscription {
         val channel = supabase.realtime.channel(
             "tapchat:conversation:$conversationId"
-        )
+        ) {}
         val changes = channel.postgresChangeFlow<PostgresAction.Insert>(
             schema = "public"
         ) {
