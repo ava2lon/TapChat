@@ -50,7 +50,7 @@ public final class BuildVars {
     public static final String PLAYSTORE_APP_URL =
             "https://play.google.com/store/apps/details?id=com.ava2lon.tapchat";
     public static final String HUAWEI_STORE_URL = "";
-    public static final String GOOGLE_AUTH_CLIENT_ID = "";
+    public static String GOOGLE_AUTH_CLIENT_ID = "";
     public static final String HUAWEI_APP_ID = "0";
 
     // Billing/passkey integrations are not enabled for this fork by default.
