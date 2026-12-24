@@ -23,9 +23,14 @@ class TapChatOutboxSyncWorker(
 
         return try {
             val client = TapChatSupabase.initialize()
-            val senderId = TapChatAuthRepository(client).currentUserId()
-                ?.let(UUID::fromString)
+            val userId = TapChatAuthRepository(client).currentUserId()
                 ?: return Result.success()
+            val senderId = try {
+                UUID.fromString(userId)
+            } catch (_: IllegalArgumentException) {
+                // The current database contract uses UUID auth subjects.
+                return Result.failure()
+            }
 
             val store = TapChatOutboxStore(applicationContext)
             val conversations = TapChatConversationRepository(client)
@@ -33,9 +38,6 @@ class TapChatOutboxSyncWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: IllegalArgumentException) {
-            // A non-UUID auth subject cannot match the UUID-based database schema.
-            Result.failure()
         } catch (_: Exception) {
             // WorkManager applies its bounded retry policy to infrastructure errors.
             Result.retry()
