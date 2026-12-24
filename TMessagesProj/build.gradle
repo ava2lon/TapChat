@@ -2,6 +2,7 @@ import org.gradle.nativeplatform.platform.internal.DefaultNativePlatform
 
 apply plugin: 'com.android.library'
 apply plugin: 'org.telegram.build-plugin'
+apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'idea'
 
 idea {
@@ -124,6 +125,14 @@ dependencies {
     implementation 'com.google.android.recaptcha:recaptcha:18.7.1'
 
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+
+    // TapChat backend: pinned stable Supabase Kotlin SDK (3.9.0) and matching Ktor engine.
+    implementation platform('io.github.jan-tennert.supabase:bom:3.9.0')
+    implementation 'io.github.jan-tennert.supabase:auth-kt'
+    implementation 'io.github.jan-tennert.supabase:postgrest-kt'
+    implementation 'io.github.jan-tennert.supabase:realtime-kt'
+    implementation 'io.github.jan-tennert.supabase:storage-kt'
+    implementation 'io.ktor:ktor-client-android:3.4.0'
 }
 
 android {
@@ -157,6 +166,20 @@ android {
 
     defaultConfig {
         minSdk 23
+
+        // Supabase client configuration is read from the untracked root local.properties.
+        def supabaseProperties = new Properties()
+        def supabasePropertiesFile = rootProject.file('local.properties')
+        if (supabasePropertiesFile.exists()) {
+            supabasePropertiesFile.withInputStream { supabaseProperties.load(it) }
+        }
+        def supabaseUrl = supabaseProperties.getProperty('SUPABASE_URL', 'https://agwilnbnaswwxnrtjjxv.supabase.co')
+        def supabasePublishableKey = supabaseProperties.getProperty('SUPABASE_PUBLISHABLE_KEY', '')
+        def quoteBuildConfig = { value ->
+            '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
+        }
+        buildConfigField 'String', 'SUPABASE_URL', quoteBuildConfig(supabaseUrl)
+        buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', quoteBuildConfig(supabasePublishableKey)
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
