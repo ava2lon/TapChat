@@ -5,10 +5,10 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.postgrest
-import io.github.jan.supabase.realtime.FilterOperator
+import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.realtime
-import io.github.jan.supabase.channel
+
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.RealtimeChannel
 import kotlinx.coroutines.flow.Flow
@@ -191,12 +191,14 @@ class TapChatConversationRepository(
      * Call start() before collecting changes and close() when leaving the chat.
      */
     fun observeNewMessages(conversationId: UUID): MessageInsertSubscription {
-        val channel = supabase.channel("tapchat:conversation:$conversationId")
+        val channel = supabase.realtime.channel("tapchat:conversation:$conversationId")
         val changes = channel.postgresChangeFlow<PostgresAction.Insert>(
             schema = "public"
         ) {
             table = "messages"
-            filter("conversation_id", FilterOperator.EQ, conversationId.toString())
+            filter {
+                eq("conversation_id", conversationId.toString())
+            }
         }
         return MessageInsertSubscription(supabase, channel, changes)
     }
