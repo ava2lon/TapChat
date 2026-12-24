@@ -117,7 +117,8 @@ class TapChatConversationRepository(
         } catch (insertError: Exception) {
             // A concurrent retry can win the unique-key race. Return that
             // committed row if present; otherwise preserve the real failure.
-            findByClientMessageId(senderId, clientMessageId) ?: throw insertError
+            runCatching { findByClientMessageId(senderId, clientMessageId) }.getOrNull()
+                ?: throw insertError
         }
     }
 
