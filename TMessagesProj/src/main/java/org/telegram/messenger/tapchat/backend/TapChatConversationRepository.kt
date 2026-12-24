@@ -1,6 +1,7 @@
 package org.telegram.messenger.tapchat.backend
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.postgrest
@@ -28,7 +29,8 @@ class TapChatConversationRepository(
      * Loads the signed-in user's conversation list with conversation metadata.
      * The query is scoped to the caller's membership and remains subject to RLS.
      */
-    suspend fun loadMyConversations(userId: UUID): List<TapChatConversationMembership> {
+    suspend fun loadMyConversations(): List<TapChatConversationMembership> {
+        val userId = requireAuthenticatedUserId()
         return supabase.postgrest["conversation_members"].select(
             columns = Columns.raw(
                 """
@@ -141,9 +143,9 @@ class TapChatConversationRepository(
      */
     suspend fun markConversationRead(
         conversationId: UUID,
-        userId: UUID,
         readAt: Instant = Instant.now()
     ) {
+        val userId = requireAuthenticatedUserId()
         supabase.postgrest["conversation_members"].update(
             ReadCursorUpdate(lastReadAt = readAt.toString())
         ) {
@@ -167,6 +169,15 @@ class TapChatConversationRepository(
             filter = "conversation_id=eq.$conversationId"
         }
         return MessageInsertSubscription(supabase, channel, changes)
+    }
+
+    /** Resolve the caller from the persisted Supabase session, never from UI input. */
+    fun requireAuthenticatedUserId(): UUID {
+        val rawId = supabase.auth.currentUserOrNull()?.id
+            ?: error("A signed-in Supabase user is required.")
+        return runCatching { UUID.fromString(rawId) }.getOrElse {
+            error("The authenticated Supabase user ID is not a UUID.")
+        }
     }
 
     companion object {
