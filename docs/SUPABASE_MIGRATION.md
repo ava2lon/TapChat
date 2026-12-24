@@ -1,0 +1,54 @@
+# TapChat Android — Supabase migration
+
+## Current implementation state
+
+The Android repository is a Telegram Android source fork. Its current login, account state, chats, messages, media transfer, updates, and notifications are coupled to Telegram MTProto and Telegram TL models. The existing screens can be retained, but their data/controller layer must be replaced incrementally; changing only the network client would not complete the migration.
+
+The companion `ava2lon/tapchat-web` repository is currently a development-stage marketing site. It describes a local-first Android app and Supabase realtime sync, but does not contain an Android client implementation to port.
+
+## Supabase project contract
+
+Project: `agwilnbnaswwxnrtjjxv`
+
+Project URL: `https://agwilnbnaswwxnrtjjxv.supabase.co`
+
+Existing public tables inspected:
+
+- `profiles`: `id`, `username`, `display_name`, `avatar_path`, timestamps.
+- `conversations`: `id`, `kind` (`direct` or `group`), `title`, `created_by`, timestamps.
+- `conversation_members`: `conversation_id`, `user_id`, `role`, `joined_at`, `last_read_at`.
+- `messages`: `id`, `conversation_id`, `sender_id`, `client_message_id`, `body`, `message_type`, `reply_to_id`, `metadata`, timestamps and soft-delete fields.
+- `device_push_tokens`: Android device registration and FCM token.
+- `statuses`, `status_views`, `status_reactions`, `status_replies`, `status_audience_users`, `status_mutes`.
+
+The `supabase_realtime` publication already includes `messages`, `conversation_members`, and `statuses`. The existing storage buckets are private: `chat-attachments` and `status-media`.
+
+RLS is enabled and policies are scoped to authenticated users. Message reads are restricted to conversation members; message inserts require the sender to match `auth.uid()` and the user to be a member. Do not bypass these rules from the Android client.
+
+## Local Android configuration
+
+Add these values to the root `local.properties` file (it must remain untracked):
+
+```properties
+SUPABASE_URL=https://agwilnbnaswwxnrtjjxv.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_WITH_PROJECT_KEY
+```
+
+Use the project's publishable key (or legacy anon key). Never use a Supabase secret or `service_role` key in Android, BuildConfig, resources, or source control. The URL is public configuration; the key is required for the app to authenticate requests and must be protected by RLS.
+
+## Migration stages
+
+1. **Backend bootstrap (this branch's first slice):** pin the stable Supabase Kotlin SDK, load local-only project configuration, and provide a shared Auth/PostgREST/Realtime/Storage client. Existing screens remain unchanged in this slice.
+2. **Identity migration:** implement email/OTP or password auth, account/session restoration, sign-out, profile creation, and deep-link verification. Replace Telegram login as the app entry point only after the Supabase flow is tested.
+3. **Conversation repository:** map conversation/member/message rows to app-domain models; support direct/group conversations, pagination, idempotent sends using `client_message_id`, reply/edit/delete, and read cursors.
+4. **Realtime:** subscribe to messages filtered by conversation, conversation membership changes, and status events. Add presence/typing using Realtime Presence/Broadcast; these transient events must not be written as fake message rows.
+5. **Local-first persistence:** introduce Room as the source of the on-device cache and an outbox for retryable sends. Reconcile server acknowledgements by `client_message_id`; handle duplicate events and reconnect/backfill.
+6. **Media and push:** upload to the existing private buckets using user-scoped paths and signed URLs; register FCM tokens in `device_push_tokens`; use a trusted server/Edge Function for push fan-out.
+7. **UI/controller cutover:** preserve the existing visual components where practical, replace Telegram controllers/TL models with TapChat repositories, and remove MTProto login/messaging dependencies only when all supported flows have replacements.
+
+## Important non-goals / safety constraints
+
+- Supabase Realtime is transport/synchronization, not end-to-end encryption. Do not label chats E2EE without a separately reviewed cryptographic design.
+- Telegram voice/video calls, secret chats, bots, channels, payments, and other MTProto features do not become Supabase features automatically. They must be explicitly replaced, redesigned, or removed from the TapChat product scope.
+- Do not change the live Supabase schema or RLS policies as part of client-only work. Any required schema changes must be added as reviewed migrations and applied only after approval.
+- Keep `main` unchanged until a working Android build and end-to-end auth/chat tests pass.
