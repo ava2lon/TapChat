@@ -9,6 +9,7 @@
 package org.telegram.messenger;
 
 import org.telegram.messenger.simbinding.SimBindController;
+import org.telegram.messenger.tapchat.backend.TapChatOutboxWorkScheduler;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
@@ -277,6 +278,18 @@ public class ApplicationLoader extends Application {
             DownloadController.getInstance(a);
         }
         BillingController.getInstance().startConnection();
+
+        // Schedule Supabase outbox recovery only after the primary app process has initialized.
+        // The worker restores the Supabase session itself; this does not redirect Telegram auth.
+        try {
+            if (org.telegram.messenger.BuildConfig.SUPABASE_PUBLISHABLE_KEY != null
+                    && !org.telegram.messenger.BuildConfig.SUPABASE_PUBLISHABLE_KEY.isEmpty()) {
+                TapChatOutboxWorkScheduler.INSTANCE.schedulePeriodic(applicationContext);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+
         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
         // frame does not wait for it.
         AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
