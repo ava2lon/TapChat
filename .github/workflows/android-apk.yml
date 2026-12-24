@@ -28,6 +28,14 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Verify required Git submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule status --recursive
+          test -f TMessagesProj_Modules/media/build-logic-settings/settings.gradle.kts
+          test -f TMessagesProj_Modules/jlatexmath/jlatexmath/build.gradle
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
