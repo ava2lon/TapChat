@@ -52,7 +52,7 @@ jobs:
           missing=()
           for path in \
             "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java" \
-            "TMessagesProj/config/google-services.json" \
+            "TMessagesProj_App/google-services.json" \
             "TMessagesProj/libs/libgsaverification-client.aar"; do
             if [[ ! -f "$path" ]]; then
               missing+=("$path")
