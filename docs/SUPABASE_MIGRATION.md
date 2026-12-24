@@ -38,7 +38,7 @@ Use the project's publishable key (or legacy anon key). Never use a Supabase sec
 
 ## Migration stages
 
-1. **Backend bootstrap (this branch's first slice):** pin the stable Supabase Kotlin SDK, load local-only project configuration, and provide a shared Auth/PostgREST/Realtime/Storage client. Existing screens remain unchanged in this slice.
+1. **Backend bootstrap (this branch's first slice):** pin the Supabase Kotlin SDK (3.2.6, selected to stay close to the repository's existing Kotlin 2.2.x toolchain), load local-only project configuration, and provide a shared Auth/PostgREST/Realtime/Storage client. Existing screens remain unchanged in this slice.
 2. **Identity migration:** implement email/OTP or password auth, account/session restoration, sign-out, profile creation, and deep-link verification. Replace Telegram login as the app entry point only after the Supabase flow is tested.
 3. **Conversation repository:** map conversation/member/message rows to app-domain models; support direct/group conversations, pagination, idempotent sends using `client_message_id`, reply/edit/delete, and read cursors.
 4. **Realtime:** subscribe to messages filtered by conversation, conversation membership changes, and status events. Add presence/typing using Realtime Presence/Broadcast; these transient events must not be written as fake message rows.
