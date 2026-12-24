@@ -91,6 +91,7 @@ class TapChatOutboxStore(context: Context) :
                 )
             )
 
+            val candidates = ArrayList<QueuedTapChatMessage>()
             db.query(
                 TABLE_MESSAGES,
                 null,
@@ -105,23 +106,26 @@ class TapChatOutboxStore(context: Context) :
                 "$COLUMN_CREATED_AT ASC",
                 maxItems.toString()
             ).use { cursor ->
-                while (cursor.moveToNext()) {
-                    val row = cursor.toQueuedMessage()
-                    val attempt = row.attemptCount + 1
-                    db.update(
-                        TABLE_MESSAGES,
-                        ContentValues().apply {
-                            put(COLUMN_STATE, OutboxState.SENDING.value)
-                            put(COLUMN_ATTEMPT_COUNT, attempt)
-                            put(COLUMN_UPDATED_AT, nowMillis)
-                        },
-                        "$COLUMN_CLIENT_MESSAGE_ID=? AND $COLUMN_SENDER_ID=? AND $COLUMN_STATE=?",
-                        arrayOf(
-                            row.clientMessageId.toString(),
-                            senderId.toString(),
-                            OutboxState.PENDING.value
-                        )
+                while (cursor.moveToNext()) candidates += cursor.toQueuedMessage()
+            }
+
+            for (row in candidates) {
+                val attempt = row.attemptCount + 1
+                val updated = db.update(
+                    TABLE_MESSAGES,
+                    ContentValues().apply {
+                        put(COLUMN_STATE, OutboxState.SENDING.value)
+                        put(COLUMN_ATTEMPT_COUNT, attempt)
+                        put(COLUMN_UPDATED_AT, nowMillis)
+                    },
+                    "$COLUMN_CLIENT_MESSAGE_ID=? AND $COLUMN_SENDER_ID=? AND $COLUMN_STATE=?",
+                    arrayOf(
+                        row.clientMessageId.toString(),
+                        senderId.toString(),
+                        OutboxState.PENDING.value
                     )
+                )
+                if (updated == 1) {
                     claimed += row.copy(
                         state = OutboxState.SENDING,
                         attemptCount = attempt,
@@ -363,7 +367,7 @@ class TapChatOutboxStore(context: Context) :
             senderId = UUID.fromString(getString(getColumnIndexOrThrow(COLUMN_SENDER_ID))),
             body = getString(getColumnIndexOrThrow(COLUMN_BODY)),
             messageType = getString(getColumnIndexOrThrow(COLUMN_MESSAGE_TYPE)),
-            replyToId = getString(getColumnIndexOrThrow(COLUMN_REPLY_TO_ID))?.let(UUID::fromString),
+            replyToId = getString(getColumnIndexOrThrow(COLUMN_REPLY_TO_ID))?.let { UUID.fromString(it) },
             metadataJson = getString(getColumnIndexOrThrow(COLUMN_METADATA_JSON)),
             state = OutboxState.fromValue(getString(getColumnIndexOrThrow(COLUMN_STATE))),
             attemptCount = getInt(getColumnIndexOrThrow(COLUMN_ATTEMPT_COUNT)),
