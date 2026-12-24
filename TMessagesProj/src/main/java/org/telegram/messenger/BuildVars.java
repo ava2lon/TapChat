@@ -69,7 +69,8 @@ public final class BuildVars {
     }
 
     public static boolean useInvoiceBilling() {
-        return BillingController.billingClientEmpty
+        return IS_BILLING_UNAVAILABLE
+                || BillingController.billingClientEmpty
                 || ApplicationLoader.isStandaloneBuild()
                 || isHuaweiStoreApp();
     }
