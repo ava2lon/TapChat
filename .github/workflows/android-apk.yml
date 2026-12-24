@@ -1,0 +1,104 @@
+name: Android APK
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  push:
+    branches: [main, feature/supabase-messaging-migration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    name: Compile TapChat debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out source and native submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify required Git submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule status --recursive
+          test -f TMessagesProj_Modules/media/build-logic-settings/settings.gradle.kts
+          test -f TMessagesProj_Modules/jlatexmath/jlatexmath/build.gradle
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android build components
+        run: |
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Verify required project build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for path in \
+            "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java" \
+            "TMessagesProj_App/google-services.json" \
+            "TMessagesProj/libs/libgsaverification-client.aar"; do
+            if [[ ! -f "$path" ]]; then
+              missing+=("$path")
+            fi
+          done
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::APK build prerequisites are missing from this checkout:"
+            printf ' - %s\n' "${missing[@]}"
+            echo "Restore these project-owned build inputs before expecting an APK artifact."
+            exit 1
+          fi
+
+      - name: Create temporary CI debug signing key
+        run: |
+          mkdir -p TMessagesProj/config
+          keytool -genkeypair -noprompt \
+            -keystore TMessagesProj/config/release.keystore \
+            -storepass android \
+            -keypass android \
+            -alias androidkey \
+            -dname "CN=TapChat CI Debug" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :TMessagesProj_App:assembleAfatDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tapchat-debug-apk-${{ github.sha }}
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
