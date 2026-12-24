@@ -1,6 +1,7 @@
 package org.telegram.messenger.tapchat.backend
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.PostgresAction
@@ -23,6 +24,35 @@ import java.util.UUID
 class TapChatConversationRepository(
     private val supabase: SupabaseClient
 ) {
+    /**
+     * Loads the signed-in user's conversation list with conversation metadata.
+     * The query is scoped to the caller's membership and remains subject to RLS.
+     */
+    suspend fun loadMyConversations(userId: UUID): List<TapChatConversationMembership> {
+        return supabase.postgrest["conversation_members"].select(
+            columns = Columns.raw(
+                """
+                conversation_id,
+                user_id,
+                role,
+                joined_at,
+                last_read_at,
+                conversation:conversations (
+                    id,
+                    kind,
+                    title,
+                    created_by,
+                    created_at,
+                    updated_at
+                )
+                """.trimIndent()
+            )
+        ) {
+            eq("user_id", userId.toString())
+            order("joined_at", Order.DESCENDING)
+        }.decodeList<TapChatConversationMembership>()
+    }
+
     /**
      * Returns the newest page in chronological display order.
      * Pass the oldest row's createdAt as before to fetch an older page.
@@ -188,4 +218,25 @@ private data class NewTapChatMessage(
 @Serializable
 private data class ReadCursorUpdate(
     @SerialName("last_read_at") val lastReadAt: String
+)
+
+
+@Serializable
+data class TapChatConversationMembership(
+    @SerialName("conversation_id") val conversationId: String,
+    @SerialName("user_id") val userId: String,
+    val role: String,
+    @SerialName("joined_at") val joinedAt: String,
+    @SerialName("last_read_at") val lastReadAt: String? = null,
+    val conversation: TapChatConversation
+)
+
+@Serializable
+data class TapChatConversation(
+    val id: String,
+    val kind: String,
+    val title: String? = null,
+    @SerialName("created_by") val createdBy: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("updated_at") val updatedAt: String
 )
